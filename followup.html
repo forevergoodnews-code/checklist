@@ -90,12 +90,6 @@ li.empty{display:block}
       <h1>리프팅 환자 팔로우업 리스트</h1>
       <p class="sub">팔로우업을 마친 환자는 체크하면 맨 아래로 내려가요. · <a href="./">체크리스트로 가기</a></p>
     </div>
-    <div class="me"><span>나는</span>
-      <div class="seg" id="meSeg" role="group" aria-label="사용자 선택">
-        <button type="button" data-me="원장님" aria-pressed="false">원장님</button>
-        <button type="button" data-me="실장님" aria-pressed="false">실장님</button>
-      </div>
-    </div>
   </header>
 
   <section class="card" aria-label="환자 추가">
@@ -176,7 +170,6 @@ function fmt(ms){if(!ms)return'';const d=new Date(ms),n=new Date();
   return d.toDateString()===n.toDateString()?'오늘 '+hm:(d.getMonth()+1)+'/'+d.getDate()+' '+hm}
 function setStatus(t,err){statusEl.textContent=t;statusEl.classList.toggle('err',!!err)}
 function renderSeg(){
-  for(const b of document.querySelectorAll('[data-me]'))b.setAttribute('aria-pressed',String(b.dataset.me===me));
   for(const b of document.querySelectorAll('[data-sort]'))b.setAttribute('aria-pressed',String(b.dataset.sort===sort));
 }
 
@@ -201,7 +194,7 @@ function row(i){
     <div>
       <div class="top"><span class="nm">${esc(i.name)}</span><span class="pr">${esc(i.proc)}</span></div>
       <div class="dates"><span>시술 ${esc(dLabel(i.date))}</span><span>${fu}</span></div>
-      <div class="meta"><span>${esc(i.by)} 등록</span>${i.done?`<span class="ok">✓ ${esc(i.doneBy)} 확인 · ${esc(fmt(i.doneAt))}</span>`:''}</div>
+      ${i.done?`<div class="meta"><span class="ok">✓ 확인 · ${esc(fmt(i.doneAt))}</span></div>`:''}
     </div>
     <div class="acts"><button class="ic" type="button" data-act="edit" aria-label="${esc(i.name)} 수정">수정</button><button class="ic x" type="button" data-act="del" aria-label="${esc(i.name)} 삭제">×</button></div></li>`;
 }
@@ -216,8 +209,9 @@ function render(){
   listEl.innerHTML=html;
 }
 
-function needMe(){if(me)return true;setStatus('먼저 위에서 "나는 원장님 / 실장님"을 선택해 주세요.',true);return false}
-function okStatus(){setStatus(me?me+'(으)로 사용 중이에요. 변경 사항은 10초 안에 서로 공유돼요.':'위에서 "나는 원장님 / 실장님"을 선택해 주세요.')}
+// 사용자 선택 없이 사용: 서버 기록용 이름만 보냄(체크리스트에서 고른 값이 있으면 그 값)
+if(!me)me='원장님';
+function okStatus(){setStatus('변경 사항은 10초 안에 서로 공유돼요.')}
 
 async function write(fn,args,msg){
   busy++;
@@ -243,11 +237,10 @@ document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(dlg.classL
 
 const vals=f=>({name:f.name.value.trim(),proc:f.proc.value.trim(),date:f.date.value,fuDate:f.fuDate.value});
 
-$('meSeg').addEventListener('click',e=>{const b=e.target.closest('[data-me]');if(!b)return;me=b.dataset.me;try{localStorage.setItem('cl-me',me)}catch(_){}renderSeg();okStatus()});
 $('sortSeg').addEventListener('click',e=>{const b=e.target.closest('[data-sort]');if(!b)return;sort=b.dataset.sort;try{localStorage.setItem('fu-sort',sort)}catch(_){}renderSeg();render()});
 
 addForm.date.value=todayStr();
-addForm.addEventListener('submit',async e=>{e.preventDefault();if(!needMe())return;
+addForm.addEventListener('submit',async e=>{e.preventDefault();
   const v=vals(addForm);if(!v.name||!v.proc||!v.date)return;
   const btn=addForm.querySelector('button');btn.disabled=true;setStatus('추가하는 중…');
   const ok=await write('fuAdd',[v.name,v.proc,v.date,v.fuDate,me],`${v.name} 님을 추가했어요.`);
@@ -264,7 +257,7 @@ editForm.addEventListener('submit',async e=>{e.preventDefault();const id=editId;
 listEl.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;
   const li=b.closest('li');const it=li&&items.find(i=>i.id===li.dataset.id);if(!it)return;
   const act=b.dataset.act;
-  if(act==='toggle'){if(!needMe())return;const on=!it.done;
+  if(act==='toggle'){const on=!it.done;
     it.done=on;it.doneBy=on?me:'';it.doneAt=on?Date.now():0;render();
     write('fuToggle',[it.id,on,me],on?`${it.name} 님 팔로우업 완료로 표시했어요.`:'완료 표시를 취소했어요.')}
   if(act==='edit'){editId=it.id;editForm.name.value=it.name;editForm.proc.value=it.proc;editForm.date.value=it.date;editForm.fuDate.value=it.fuDate;edit.classList.add('on');editForm.name.focus()}
