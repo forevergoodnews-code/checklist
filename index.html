@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>원장님 · 실장님 체크리스트</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 차분한 사무실 업무 도구, 군더더기 없이.
+   IDEA: 책상 위에 나란히 놓인 두 장의 결재 체크 용지.
+   PICTURE: 두 칸의 체크리스트 자체가 화면의 주인공.
+   COLOUR and TYPE: 스톤 바탕, 흰 패널, 검정 글씨, 벽돌색 강조 / Noto Sans KR.
+   LAYOUT: 작은 제목과 '나는' 선택 → 두 칸 나란히, 600px 이하에서 세로로. */
+:root{color-scheme:light dark;
+--bg:light-dark(#e7e4df,#171513);--panel:light-dark(#ffffff,#211e1b);--ink:light-dark(#141210,#f1ede7);
+--mute:light-dark(#6b655d,#a39b90);--line:light-dark(#d9d4cc,#36312c);--acc:#c8371e;--acc2:light-dark(#2f5d50,#7fb8a4);
+--done:light-dark(#f4f2ee,#1b1916)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3.5vw,48px) max(4vw,14px);max-width:1240px;margin:0 auto}
+header{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:14px 24px;margin-bottom:22px}
+h1{font-size:clamp(26px,4vw,38px);line-height:1.1;margin:0;font-weight:700;text-wrap:balance;letter-spacing:-.01em}
+.sub{color:var(--mute);margin:6px 0 0;font-size:15px}
+.me{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.me span{font-size:15px;color:var(--mute)}
+.seg{display:inline-flex;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px}
+.seg button{border:0;background:none;color:var(--ink);font:inherit;font-weight:500;padding:0 18px;min-height:40px;border-radius:999px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start}
+@media(max-width:700px){.grid{grid-template-columns:minmax(0,1fr)}}
+.col{background:var(--panel);border-radius:14px;box-shadow:0 1px 0 var(--line),0 10px 30px -18px rgba(0,0,0,.35);overflow:hidden}
+.col h2{margin:0;font-size:21px;line-height:1.2;display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:20px 20px 4px}
+.col h2 small{font-size:14px;font-weight:500;color:var(--mute);white-space:nowrap}
+.col h2 small b{color:var(--acc);font-weight:700}
+.col.mine h2::after{content:"내 차례";font-size:13px;font-weight:700;color:#fff;background:var(--acc);border-radius:999px;padding:2px 10px;margin-left:auto;order:-0}
+.col.mine h2 small{order:2}
+.add{display:flex;gap:8px;padding:12px 20px 16px;border-bottom:1px solid var(--line)}
+.add input{flex:1;font:inherit;font-size:16px;min-height:46px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.add button,.btn{font:inherit;font-weight:700;min-height:46px;padding:0 18px;border:0;border-radius:10px;background:var(--ink);color:var(--bg);cursor:pointer;white-space:nowrap}
+.add button:disabled{opacity:.35;cursor:default}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+ul{list-style:none;margin:0;padding:0}
+li{display:grid;grid-template-columns:44px minmax(0,1fr) 40px;gap:8px;align-items:start;padding:12px 12px 12px 14px;border-bottom:1px solid var(--line)}
+li:last-child{border-bottom:0}
+li.done{background:var(--done)}
+li.done .t{color:var(--mute);text-decoration:line-through;text-decoration-color:var(--line)}
+.ck{width:44px;height:44px;display:grid;place-items:center;border:0;background:none;cursor:pointer;padding:0}
+.ck i{width:28px;height:28px;border:2px solid var(--mute);border-radius:7px;display:grid;place-items:center;transition:background .15s,border-color .15s}
+li.done .ck i{background:var(--acc2);border-color:var(--acc2)}
+.ck svg{width:18px;height:18px;opacity:0}
+li.done .ck svg{opacity:1}
+.t{padding-top:9px;overflow-wrap:anywhere;white-space:pre-wrap}
+.meta{font-size:13px;color:var(--mute);margin-top:3px;display:flex;flex-wrap:wrap;gap:2px 10px}
+.meta .ok{color:var(--acc2);font-weight:700}
+.del{width:40px;height:44px;border:0;background:none;color:var(--mute);cursor:pointer;border-radius:8px;font-size:22px;line-height:1}
+.del:hover{color:var(--acc);background:var(--bg)}
+.empty{padding:26px 20px;color:var(--mute);font-size:15px;text-align:center}
+.foot{display:flex;justify-content:flex-end;padding:10px 14px;border-top:1px solid var(--line)}
+.link{border:0;background:none;color:var(--mute);font:inherit;font-size:14px;min-height:40px;padding:0 8px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.status{margin-top:18px;font-size:14px;color:var(--mute);min-height:1.5em}
+.status.err{color:var(--acc)}
+.dlg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;place-items:center;padding:16px;z-index:9}
+.dlg.on{display:grid}
+.dlg>div{background:var(--panel);border-radius:14px;padding:22px;max-width:380px;width:100%}
+.dlg p{margin:0 0 18px}
+.dlg .row{display:flex;gap:8px;justify-content:flex-end}
+.btn.ghost{background:var(--bg);color:var(--ink)}
+.btn.red{background:var(--acc);color:#fff}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main class="band">
+  <header>
+    <div>
+      <h1>원장님 · 실장님 체크리스트</h1>
+      <p class="sub">할 일을 올리면 상대방 화면에도 10초 안에 보여요. 확인하면 옆 칸을 체크하세요.</p>
+    </div>
+    <div class="me"><span>나는</span>
+      <div class="seg" role="group" aria-label="사용자 선택">
+        <button type="button" data-me="원장님" aria-pressed="false">원장님</button>
+        <button type="button" data-me="실장님" aria-pressed="false">실장님</button>
+      </div>
+    </div>
+  </header>
+  <div class="grid" id="grid"></div>
+  <div class="status" id="status">불러오는 중…</div>
+</main>
+<div class="dlg" id="dlg" role="dialog" aria-modal="true"><div><p id="dlgText"></p><div class="row"><button class="btn ghost" id="dlgNo" type="button">취소</button><button class="btn red" id="dlgYes" type="button">삭제</button></div></div></div>
+<script>
+{
+const ROLES=['원장님','실장님'];
+const CHECK='<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const grid=document.getElementById('grid'),statusEl=document.getElementById('status');
+let me=null,items=[],ready=false,drafts={},busy=0;
+try{me=localStorage.getItem('cl-me')}catch(e){}
+if(!ROLES.includes(me))me=null;
+
+// 서버 호출: 구글 시트(Apps Script)에 로그인 정보 없이 요청
+const API='https://script.google.com/macros/s/AKfycbxrrHG5ul6Elyg-rO7meWMr2hzNv1ti-t3f0yNmjYrh_0w4M7ZS5fD1GAAH9njHnPGM/exec';
+let KEY=null;
+{const m=location.hash.match(/k=([0-9a-f]+)/);if(m){KEY=m[1];try{localStorage.setItem('cl-key',KEY)}catch(e){}}
+ if(!KEY){try{KEY=localStorage.getItem('cl-key')}catch(e){}}}
+const live=!!KEY;
+async function call(fn,...a){
+  if(!KEY)throw new Error('nokey');
+  const r=await fetch(API,{method:'POST',body:JSON.stringify({key:KEY,fn,args:a}),credentials:'omit',redirect:'follow'});
+  const j=await r.json();
+  if(!j.ok)throw new Error(j.error||'error');
+  return j.items;
+}
+
+function fmt(ms){if(!ms)return'';const d=new Date(ms),n=new Date();
+  const hm=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+  return d.toDateString()===n.toDateString()?'오늘 '+hm:(d.getMonth()+1)+'/'+d.getDate()+' '+hm}
+function setStatus(t,err){statusEl.textContent=t;statusEl.classList.toggle('err',!!err)}
+function renderMe(){for(const b of document.querySelectorAll('[data-me]'))b.setAttribute('aria-pressed',String(b.dataset.me===me))}
+
+function render(){
+  for(const inp of grid.querySelectorAll('input[data-for]'))drafts[inp.dataset.for]=inp.value;
+  const focused=document.activeElement&&document.activeElement.dataset?document.activeElement.dataset.for:null;
+  grid.innerHTML=ROLES.map(r=>{
+    const list=items.filter(i=>i.for===r).sort((a,b)=>(a.done-b.done)||(a.done?(b.doneAt||0)-(a.doneAt||0):(a.createdAt||0)-(b.createdAt||0)));
+    const left=list.filter(i=>!i.done).length,doneN=list.length-left;
+    const rows=list.map(i=>`<li class="${i.done?'done':''}" data-id="${esc(i.id)}">
+      <button class="ck" type="button" data-act="toggle" aria-label="${i.done?'확인 취소':'확인 표시'}" aria-pressed="${i.done}"><i>${CHECK}</i></button>
+      <div><div class="t">${esc(i.text)}</div><div class="meta"><span>${esc(i.by)} 올림 · ${esc(fmt(i.createdAt))}</span>${i.done?`<span class="ok">✓ ${esc(i.doneBy)} 확인 · ${esc(fmt(i.doneAt))}</span>`:''}</div></div>
+      <button class="del" type="button" data-act="del" aria-label="삭제">×</button></li>`).join('');
+    return `<section class="col ${me===r?'mine':''}" aria-label="${r}이 확인할 것">
+      <h2>${r}이 확인할 것 <small>남은 일 <b>${left}</b>${doneN?` · 완료 ${doneN}`:''}</small></h2>
+      <form class="add" data-for="${r}"><input data-for="${r}" maxlength="300" placeholder="${r}께 부탁할 일 입력" aria-label="${r}이 확인할 일 추가" autocomplete="off"><button type="submit">올리기</button></form>
+      <ul>${rows||`<li class="empty" style="display:block">${ready?'아직 올라온 일이 없어요.':'불러오는 중…'}</li>`}</ul>
+      ${doneN?`<div class="foot"><button class="link" type="button" data-act="clear" data-for="${r}">완료된 ${doneN}개 지우기</button></div>`:''}
+    </section>`}).join('');
+  for(const inp of grid.querySelectorAll('input[data-for]')){inp.value=drafts[inp.dataset.for]||'';if(inp.dataset.for===focused)inp.focus()}
+}
+
+function needMe(){if(me)return true;setStatus('먼저 위에서 "나는 원장님 / 실장님"을 선택해 주세요.',true);return false}
+function okStatus(){setStatus(me?me+'(으)로 사용 중이에요. 변경 사항은 자동으로 공유돼요.':'위에서 "나는 원장님 / 실장님"을 선택해 주세요.')}
+
+async function write(fn,args,msg){
+  busy++;
+  try{items=await call(fn,...args);ready=true;render();setStatus(msg||'저장했어요.')}
+  catch(e){setStatus('저장하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.',true);refresh()}
+  finally{busy--}
+}
+async function refresh(){
+  if(busy)return;
+  try{const v=await call('list');if(busy)return;items=v;const first=!ready;ready=true;render();if(first||statusEl.classList.contains('err'))okStatus()}
+  catch(e){setStatus('불러오지 못했어요. 인터넷 연결을 확인해 주세요.',true)}
+}
+
+let pendingDel=null;
+const dlg=document.getElementById('dlg');
+function ask(text,fn){document.getElementById('dlgText').textContent=text;pendingDel=fn;dlg.classList.add('on');document.getElementById('dlgNo').focus()}
+document.getElementById('dlgNo').addEventListener('click',()=>{dlg.classList.remove('on');pendingDel=null});
+document.getElementById('dlgYes').addEventListener('click',()=>{dlg.classList.remove('on');const f=pendingDel;pendingDel=null;if(f)f()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&dlg.classList.contains('on')){dlg.classList.remove('on');pendingDel=null}});
+
+document.querySelector('.seg').addEventListener('click',e=>{const b=e.target.closest('[data-me]');if(!b)return;me=b.dataset.me;try{localStorage.setItem('cl-me',me)}catch(_){}renderMe();render();okStatus()});
+
+grid.addEventListener('submit',e=>{e.preventDefault();const f=e.target.closest('form');if(!f||!needMe())return;
+  const inp=f.querySelector('input'),text=inp.value.trim();if(!text)return;
+  drafts[f.dataset.for]='';inp.value='';setStatus('올리는 중…');
+  write('add',[f.dataset.for,text,me],'올렸어요.')});
+
+grid.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const act=b.dataset.act;
+  if(act==='clear'){const r=b.dataset.for,n=items.filter(i=>i.for===r&&i.done).length;
+    ask(`${r} 칸의 완료된 ${n}개를 지울까요? 지우면 되돌릴 수 없어요.`,()=>write('clearDone',[r],'완료 항목을 지웠어요.'));return}
+  const li=b.closest('li');const it=li&&items.find(i=>i.id===li.dataset.id);if(!it)return;
+  if(act==='toggle'){if(!needMe())return;const on=!it.done;
+    it.done=on;it.doneBy=on?me:'';it.doneAt=on?Date.now():0;render();
+    write('toggle',[it.id,on,me],on?'확인 표시했어요.':'확인을 취소했어요.')}
+  if(act==='del')ask(`"${it.text.slice(0,40)}" 항목을 지울까요?`,()=>write('remove',[it.id],'지웠어요.'));
+});
+
+renderMe();render();
+if(!live)setStatus('링크가 올바르지 않아요. 처음 받은 전체 링크(#k=… 포함)로 다시 열어 주세요.',true);
+else refresh();
+setInterval(()=>{if(live&&!document.hidden)refresh()},10000);
+document.addEventListener('visibilitychange',()=>{if(live&&!document.hidden)refresh()});
+}
+</script>
+</body>
+</html>
