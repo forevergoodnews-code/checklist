@@ -207,7 +207,7 @@ grid.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)r
 // ───── 함께 생각할 내용: 주제 목록, 주제를 누르면 두 분이 글을 이어서 씀 ─────
 const CHEV='<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
 const tpListEl=document.getElementById('tpList');
-let tp={topics:[],notes:[]},tpReady=false,tpOpen=null,tpSig='',tpDrafts={};
+let tpBusy=0,tp={topics:[],notes:[]},tpReady=false,tpOpen=null,tpSig='',tpDrafts={};
 try{tpOpen=localStorage.getItem('tp-open')}catch(e){}
 function renderTopics(force){
   const sig=JSON.stringify([tp,tpOpen,tpReady,me]);
@@ -232,13 +232,13 @@ function renderTopics(force){
     if(ta.dataset.note===focusT){ta.focus();if(sel)ta.setSelectionRange(sel[0],sel[1])}}
 }
 async function tpWrite(fn,args,msg){
-  busy++;
+  tpBusy++;
   try{tp=await call(fn,...args);tpReady=true;renderTopics(true);setStatus(msg||'저장했어요.');return true}
   catch(e){setStatus('저장하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.',true);return false}
-  finally{busy--}
+  finally{tpBusy--}
 }
 async function refreshTopics(){
-  try{const v=await call('tpList');if(busy)return;tp=v;tpReady=true;renderTopics()}catch(e){}
+  try{if(tpBusy)return;const v=await call('tpList');if(tpBusy)return;tp=v;tpReady=true;renderTopics()}catch(e){}
 }
 document.getElementById('tpForm').addEventListener('submit',async e=>{e.preventDefault();if(!needMe())return;
   const inp=document.getElementById('tpInput'),t=inp.value.trim();if(!t)return;
