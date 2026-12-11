@@ -68,6 +68,28 @@ li.done .ck svg{opacity:1}
 .dlg .row{display:flex;gap:8px;justify-content:flex-end}
 .btn.ghost{background:var(--bg);color:var(--ink)}
 .btn.red{background:var(--acc);color:#fff}
+.think{margin-top:20px}
+.think textarea{flex:1;font:inherit;font-size:16px;min-height:88px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);resize:vertical;line-height:1.5}
+.tp{display:block;padding:0}
+.tp-row{display:grid;grid-template-columns:minmax(0,1fr) 40px;align-items:center}
+.tp-head{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;align-items:center;width:100%;min-height:60px;border:0;background:none;color:var(--ink);font:inherit;text-align:left;padding:10px 8px 10px 18px;cursor:pointer}
+.tp-head:hover{background:var(--done)}
+.tp-head .chev{width:22px;height:22px;color:var(--mute);transition:transform .15s}
+.tp-head[aria-expanded=true] .chev{transform:rotate(90deg)}
+.tp-title{font-weight:700;font-size:17px;overflow-wrap:anywhere}
+.tp-sub{display:block;font-size:13px;color:var(--mute);font-weight:400}
+.tp-body{padding:4px 20px 18px 50px;background:var(--done)}
+@media(max-width:600px){.tp-body{padding-left:18px}}
+.note{padding:12px 0;border-bottom:1px solid var(--line)}
+.note-h{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute)}
+.note-h b{color:var(--ink);font-size:14px}
+.note-h .who{font-size:12px;font-weight:700;border-radius:999px;padding:1px 9px;background:var(--ink);color:var(--bg)}
+.note-h .who.s{background:var(--acc2);color:var(--panel)}
+.note-h .rm{margin-left:auto;border:0;background:none;color:var(--mute);font:inherit;font-size:13px;min-height:32px;padding:0 6px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.note-t{margin-top:4px;white-space:pre-wrap;overflow-wrap:anywhere}
+.note-none{padding:12px 0;color:var(--mute);font-size:15px}
+.note-form{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.note-form .btn{align-self:flex-end}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -86,6 +108,11 @@ li.done .ck svg{opacity:1}
     </div>
   </header>
   <div class="grid" id="grid"></div>
+  <section class="col think" aria-label="함께 생각할 내용">
+    <h2>함께 생각할 내용 <small id="tpCount"></small></h2>
+    <form class="add" id="tpForm"><input id="tpInput" maxlength="300" placeholder="함께 생각할 주제 입력" aria-label="새 주제" autocomplete="off"><button type="submit">주제 추가</button></form>
+    <ul id="tpList"><li class="empty" style="display:block">불러오는 중…</li></ul>
+  </section>
   <div class="status" id="status">불러오는 중…</div>
 </main>
 <div class="dlg" id="dlg" role="dialog" aria-modal="true"><div><p id="dlgText"></p><div class="row"><button class="btn ghost" id="dlgNo" type="button">취소</button><button class="btn red" id="dlgYes" type="button">삭제</button></div></div></div>
@@ -160,7 +187,7 @@ document.getElementById('dlgNo').addEventListener('click',()=>{dlg.classList.rem
 document.getElementById('dlgYes').addEventListener('click',()=>{dlg.classList.remove('on');const f=pendingDel;pendingDel=null;if(f)f()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&dlg.classList.contains('on')){dlg.classList.remove('on');pendingDel=null}});
 
-document.querySelector('.seg').addEventListener('click',e=>{const b=e.target.closest('[data-me]');if(!b)return;me=b.dataset.me;try{localStorage.setItem('cl-me',me)}catch(_){}renderMe();render();okStatus()});
+document.querySelector('.seg').addEventListener('click',e=>{const b=e.target.closest('[data-me]');if(!b)return;me=b.dataset.me;try{localStorage.setItem('cl-me',me)}catch(_){}renderMe();render();renderTopics(true);okStatus()});
 
 grid.addEventListener('submit',e=>{e.preventDefault();const f=e.target.closest('form');if(!f||!needMe())return;
   const inp=f.querySelector('input'),text=inp.value.trim();if(!text)return;
@@ -177,11 +204,71 @@ grid.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)r
   if(act==='del')ask(`"${it.text.slice(0,40)}" 항목을 지울까요?`,()=>write('remove',[it.id],'지웠어요.'));
 });
 
-renderMe();render();
+// ───── 함께 생각할 내용: 주제 목록, 주제를 누르면 두 분이 글을 이어서 씀 ─────
+const CHEV='<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
+const tpListEl=document.getElementById('tpList');
+let tp={topics:[],notes:[]},tpReady=false,tpOpen=null,tpSig='',tpDrafts={};
+try{tpOpen=localStorage.getItem('tp-open')}catch(e){}
+function renderTopics(force){
+  const sig=JSON.stringify([tp,tpOpen,tpReady,me]);
+  if(!force&&sig===tpSig)return; // 바뀐 것이 없으면 다시 그리지 않음(쓰던 글 보호)
+  tpSig=sig;
+  const act=document.activeElement,focusT=act&&act.dataset?act.dataset.note:null;
+  const sel=focusT?[act.selectionStart,act.selectionEnd]:null;
+  const topics=[...tp.topics].sort((a,b)=>b.createdAt-a.createdAt);
+  document.getElementById('tpCount').innerHTML=topics.length?`주제 <b>${topics.length}</b>개`:'';
+  if(!topics.length){tpListEl.innerHTML=`<li class="empty" style="display:block">${tpReady?'아직 주제가 없어요. 위에 주제를 적어 추가해 보세요.':'불러오는 중…'}</li>`;return}
+  tpListEl.innerHTML=topics.map(t=>{
+    const ns=tp.notes.filter(n=>n.topic===t.id).sort((a,b)=>a.createdAt-b.createdAt);
+    const last=ns.length?ns[ns.length-1]:null,open=tpOpen===t.id;
+    const sub=ns.length?`글 ${ns.length}개 · 마지막 ${esc(last.by)} ${esc(fmt(last.createdAt))}`:`${esc(t.by)} 올림 · 아직 글 없음`;
+    const body=!open?'':`<div class="tp-body" id="tpb-${esc(t.id)}">
+      ${ns.length?ns.map(n=>`<div class="note" data-nid="${esc(n.id)}"><div class="note-h"><span class="who ${n.by==='실장님'?'s':''}">${esc(n.by)}</span><span>${esc(fmt(n.createdAt))}</span><button class="rm" type="button" data-act="ndel">삭제</button></div><div class="note-t">${esc(n.text)}</div></div>`).join(''):'<div class="note-none">아직 쓴 내용이 없어요. 첫 생각을 적어 보세요.</div>'}
+      <form class="note-form" data-topic="${esc(t.id)}"><textarea data-note="${esc(t.id)}" maxlength="3000" placeholder="${me?me+'의 생각 적기':'생각 적기'}" aria-label="${esc(t.title)}에 내용 쓰기"></textarea><button class="btn" type="submit">쓰기</button></form>
+    </div>`;
+    return `<li class="tp" data-tid="${esc(t.id)}"><div class="tp-row"><button class="tp-head" type="button" data-act="open" aria-expanded="${open}">${CHEV}<span><span class="tp-title">${esc(t.title)}</span><span class="tp-sub">${sub}</span></span></button><button class="del" type="button" data-act="tdel" aria-label="${esc(t.title)} 주제 삭제">×</button></div>${body}</li>`;
+  }).join('');
+  for(const ta of tpListEl.querySelectorAll('textarea[data-note]')){ta.value=tpDrafts[ta.dataset.note]||'';
+    if(ta.dataset.note===focusT){ta.focus();if(sel)ta.setSelectionRange(sel[0],sel[1])}}
+}
+async function tpWrite(fn,args,msg){
+  busy++;
+  try{tp=await call(fn,...args);tpReady=true;renderTopics(true);setStatus(msg||'저장했어요.');return true}
+  catch(e){setStatus('저장하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.',true);return false}
+  finally{busy--}
+}
+async function refreshTopics(){
+  try{const v=await call('tpList');if(busy)return;tp=v;tpReady=true;renderTopics()}catch(e){}
+}
+document.getElementById('tpForm').addEventListener('submit',async e=>{e.preventDefault();if(!needMe())return;
+  const inp=document.getElementById('tpInput'),t=inp.value.trim();if(!t)return;
+  inp.value='';setStatus('주제를 올리는 중…');
+  const before=new Set(tp.topics.map(x=>x.id));
+  if(await tpWrite('tpAdd',[t,me],'주제를 올렸어요.')){const n=tp.topics.find(x=>!before.has(x.id));if(n){tpOpen=n.id;try{localStorage.setItem('tp-open',tpOpen)}catch(_){}renderTopics(true)}}
+});
+tpListEl.addEventListener('input',e=>{const ta=e.target.closest('textarea[data-note]');if(ta)tpDrafts[ta.dataset.note]=ta.value});
+tpListEl.addEventListener('submit',async e=>{e.preventDefault();if(!needMe())return;
+  const f=e.target.closest('form[data-topic]');if(!f)return;const id=f.dataset.topic;
+  const text=f.querySelector('textarea').value.trim();if(!text)return;
+  const btn=f.querySelector('button');btn.disabled=true;setStatus('저장하는 중…');
+  if(await tpWrite('tpNote',[id,text,me],'내용을 적었어요.')){tpDrafts[id]='';renderTopics(true)}
+  else btn.disabled=false;
+});
+tpListEl.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;
+  const li=b.closest('li.tp');const t=li&&tp.topics.find(x=>x.id===li.dataset.tid);if(!t)return;
+  const a=b.dataset.act;
+  if(a==='open'){tpOpen=tpOpen===t.id?null:t.id;try{localStorage.setItem('tp-open',tpOpen||'')}catch(_){}renderTopics(true);
+    if(tpOpen){const ta=tpListEl.querySelector(`textarea[data-note="${CSS.escape(t.id)}"]`);if(ta&&matchMedia('(min-width:701px)').matches)ta.focus({preventScroll:true})}}
+  if(a==='tdel'){const n=tp.notes.filter(x=>x.topic===t.id).length;
+    ask(`"${t.title.slice(0,40)}" 주제${n?`와 그 안의 글 ${n}개`:''}를 지울까요? 지우면 되돌릴 수 없어요.`,()=>tpWrite('tpRemove',[t.id],'주제를 지웠어요.'))}
+  if(a==='ndel'){const nid=b.closest('[data-nid]').dataset.nid;ask('이 글을 지울까요? 지우면 되돌릴 수 없어요.',()=>tpWrite('tpNoteRemove',[nid],'글을 지웠어요.'))}
+});
+
+renderMe();render();renderTopics(true);
 if(!live)setStatus('링크가 올바르지 않아요. 처음 받은 전체 링크(#k=… 포함)로 다시 열어 주세요.',true);
-else refresh();
-setInterval(()=>{if(live&&!document.hidden)refresh()},10000);
-document.addEventListener('visibilitychange',()=>{if(live&&!document.hidden)refresh()});
+else{refresh();refreshTopics()}
+setInterval(()=>{if(live&&!document.hidden){refresh();refreshTopics()}},10000);
+document.addEventListener('visibilitychange',()=>{if(live&&!document.hidden){refresh();refreshTopics()}});
 }
 </script>
 </body>
