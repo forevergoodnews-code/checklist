@@ -43,6 +43,12 @@ input[type=date]{padding:0 10px;-webkit-appearance:none;appearance:none;display:
 .bar h2{padding:0}
 .bar h2 small{font-size:14px;font-weight:500;color:var(--mute);margin-left:8px}
 .bar h2 small b{color:var(--acc)}
+.find{flex:1 1 100%;position:relative}
+.find input{padding-left:40px;padding-right:44px}
+.find svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:20px;height:20px;color:var(--mute);pointer-events:none}
+.find button{position:absolute;right:2px;top:50%;transform:translateY(-50%);display:none}
+.find.has button{display:block}
+input[type=search]::-webkit-search-cancel-button{display:none}
 .sort{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute)}
 ul{list-style:none;margin:0;padding:0}
 li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 10px;align-items:start;padding:14px 12px 14px 20px;border-bottom:1px solid var(--line)}
@@ -117,6 +123,11 @@ li.empty{display:block}
           <button type="button" data-sort="name" aria-pressed="false">이름순</button>
         </div>
       </div>
+      <div class="find" id="find">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input type="search" id="q" placeholder="환자 이름·시술·메모 검색 (초성도 돼요: ㄱㅁㅎ)" aria-label="환자 검색" autocomplete="off" enterkeyhint="search">
+        <button class="ic x" type="button" id="qClear" aria-label="검색어 지우기">×</button>
+      </div>
     </div>
     <ul id="list"><li class="empty">불러오는 중…</li></ul>
   </section>
@@ -147,7 +158,7 @@ const CHECK='<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=id=>document.getElementById(id);
 const listEl=$('list'),statusEl=$('status'),addForm=$('addForm'),editForm=$('editForm');
-let me=null,sort='date',items=[],ready=false,busy=0,editId=null;
+let me=null,sort='date',items=[],ready=false,busy=0,editId=null,q='';
 try{me=localStorage.getItem('cl-me');sort=localStorage.getItem('fu-sort')||'date'}catch(e){}
 // 사용자 선택 없이 사용: 서버 기록용 이름만 보냄(체크리스트에서 고른 값이 있으면 그 값)
 if(!ROLES.includes(me))me='원장님';
@@ -194,6 +205,14 @@ function sorted(){
   return [...items].sort((a,b)=>(allDone(a)-allDone(b))||cmp(a,b));
 }
 
+// 검색: 띄어쓰기·대소문자 무시, 이름은 초성(ㄱㅁㅎ)으로도 찾기
+const CHO='ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+const flat=s=>String(s||'').toLowerCase().replace(/\s+/g,'');
+const cho=s=>[...flat(s)].map(c=>{const k=c.charCodeAt(0)-0xAC00;return k>=0&&k<11172?CHO[Math.floor(k/588)]:c}).join('');
+function hit(i,raw){const t=flat(raw);if(!t)return true;
+  if((flat(i.name)+'\n'+flat(i.proc)+'\n'+flat(i.memo)).includes(t))return true;
+  return /^[ㄱ-ㅎ]+$/.test(t)&&cho(i.name).includes(t)}
+
 function stage(i,n){
   const fu=i['fu'+n],done=i['d'+n],at=i['d'+n+'At'];
   let tag='';
@@ -216,10 +235,10 @@ function row(i){
 }
 
 function render(){
-  const list=sorted();
+  const all=sorted(),list=all.filter(i=>hit(i,q));
   const left=list.filter(i=>!allDone(i)).length,doneN=list.length-left;
-  $('count').innerHTML=list.length?`남은 <b>${left}</b>명${doneN?` · 완료 ${doneN}명`:''}`:'';
-  if(!list.length){listEl.innerHTML=`<li class="empty">${ready?'아직 등록된 환자가 없어요.':'불러오는 중…'}</li>`;return}
+  $('count').innerHTML=flat(q)?`검색 결과 <b>${list.length}</b>명`:list.length?`남은 <b>${left}</b>명${doneN?` · 완료 ${doneN}명`:''}`:'';
+  if(!list.length){listEl.innerHTML=`<li class="empty">${!ready?'불러오는 중…':all.length?`‘${esc(q.trim())}’에 맞는 환자가 없어요.`:'아직 등록된 환자가 없어요.'}</li>`;return}
   let html='',sep=false;
   for(const i of list){if(allDone(i)&&!sep&&left){html+='<li class="sep">1차·2차 팔로우업 모두 완료</li>';sep=true}html+=row(i)}
   listEl.innerHTML=html;
@@ -250,6 +269,12 @@ $('editNo').addEventListener('click',closeEdit);
 document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(dlg.classList.contains('on')){dlg.classList.remove('on');pendingDel=null}if(edit.classList.contains('on'))closeEdit()});
 
 const vals=f=>({name:f.name.value.trim(),proc:f.proc.value.trim(),date:f.date.value,fu1:f.fu1.value,fu2:f.fu2.value,memo:f.memo.value.trim()});
+
+const qEl=$('q'),findEl=$('find');
+function setQ(v){q=v;findEl.classList.toggle('has',!!v);render()}
+qEl.addEventListener('input',()=>setQ(qEl.value));
+qEl.addEventListener('keydown',e=>{if(e.key==='Escape'&&qEl.value){e.stopPropagation();qEl.value='';setQ('')}});
+$('qClear').addEventListener('click',()=>{qEl.value='';setQ('');qEl.focus()});
 
 $('sortSeg').addEventListener('click',e=>{const b=e.target.closest('[data-sort]');if(!b)return;sort=b.dataset.sort;try{localStorage.setItem('fu-sort',sort)}catch(_){}renderSeg();render()});
 
